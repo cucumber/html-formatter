@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+
+## [25.0.0] - 2026-11-29
 ### Changed
 - BREAKING CHANGE: [Ruby] Require Ruby 3.4 or newer
 - [Ruby] Moved the version definition to `lib/cucumber/html_formatter/version.rb` and updated the gemspec to use `Cucumber::HTMLFormatter::VERSION`
@@ -451,7 +453,8 @@ even if there were no errors.
 ### Added
 - First release
 
-[Unreleased]: https://github.com/cucumber/html-formatter/compare/v24.4.0...HEAD
+[Unreleased]: https://github.com/cucumber/html-formatter/compare/v25.0.0...HEAD
+[25.0.0]: https://github.com/cucumber/html-formatter/compare/v24.4.0...v25.0.0
 [24.4.0]: https://github.com/cucumber/html-formatter/compare/v24.3.0...v24.4.0
 [24.3.0]: https://github.com/cucumber/html-formatter/compare/v24.2.0...v24.3.0
 [24.2.0]: https://github.com/cucumber/html-formatter/compare/v24.1.1...v24.2.0
