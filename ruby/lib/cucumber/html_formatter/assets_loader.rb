@@ -23,7 +23,7 @@ module Cucumber
         private
 
         def read_asset(name)
-          File.read(File.join(assets_path, name))
+          File.read(File.join(assets_path, name), mode: 'rb:UTF-8')
         end
 
         def assets_path
