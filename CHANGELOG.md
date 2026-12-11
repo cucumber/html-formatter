@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- [Ruby] Fix blank HTML reports on Windows caused by truncated JavaScript assets ([#583](https://github.com/cucumber/html-formatter/pull/583))
 
 ## [25.0.0] - 2026-11-29
 ### Changed
