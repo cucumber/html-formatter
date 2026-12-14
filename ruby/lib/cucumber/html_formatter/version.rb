@@ -2,6 +2,6 @@
 
 module Cucumber
   module HTMLFormatter
-    VERSION = '25.0.0'
+    VERSION = '25.0.1'
   end
 end

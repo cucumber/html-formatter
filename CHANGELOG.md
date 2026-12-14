@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+
+## [25.0.1] - 2026-12-14
 ### Fixed
 - [Ruby] Fix blank HTML reports on Windows caused by truncated JavaScript assets ([#583](https://github.com/cucumber/html-formatter/pull/583))
 
@@ -455,7 +457,8 @@ even if there were no errors.
 ### Added
 - First release
 
-[Unreleased]: https://github.com/cucumber/html-formatter/compare/v25.0.0...HEAD
+[Unreleased]: https://github.com/cucumber/html-formatter/compare/v25.0.1...HEAD
+[25.0.1]: https://github.com/cucumber/html-formatter/compare/v25.0.0...v25.0.1
 [25.0.0]: https://github.com/cucumber/html-formatter/compare/v24.4.0...v25.0.0
 [24.4.0]: https://github.com/cucumber/html-formatter/compare/v24.3.0...v24.4.0
 [24.3.0]: https://github.com/cucumber/html-formatter/compare/v24.2.0...v24.3.0
