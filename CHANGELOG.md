@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Added
+- [Dart] Add `cucumber_html_formatter` initial implementation.
+
 ### Changed
 - [.NET] Test project and workflows now use .NET 10, as .NET 8 is out of support. ([#584](https://github.com/cucumber/html-formatter/pull/584))
 

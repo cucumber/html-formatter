@@ -16,7 +16,7 @@ This formatter is built into the following Cucumber implementations:
 
 ## Customizations
 
-_Supported by: Java and .Net_
+_Supported by: Java, .NET, and Dart_
 
 The formatter can be configured with:
  * A custom page title and icon
