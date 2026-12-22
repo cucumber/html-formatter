@@ -25,4 +25,3 @@ dart analyze
 dart test
 dart pub publish --dry-run
 ```
-
