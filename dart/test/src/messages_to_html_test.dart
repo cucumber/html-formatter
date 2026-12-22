@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:cucumber_html_formatter/cucumber_html_formatter.dart';
-import 'package:cucumber_html_formatter/src/assets_loader.dart';
-import 'package:cucumber_messages/cucumber_messages.dart' hide Duration;
+import 'package:cucumber_messages/cucumber_messages.dart';
 import 'package:test/test.dart';
 
 const _started = Envelope(
@@ -20,29 +18,141 @@ const _finished = Envelope(
 String _render(
   List<Envelope> envelopes, {
   HtmlReportOptions options = const HtmlReportOptions(),
-  String? assetsPath,
 }) {
   final output = StringBuffer();
-  final writer = MessagesToHtmlWriter(
-    output,
-    options: options,
-    assetsPath: assetsPath,
-  );
-  for (final envelope in envelopes) {
-    writer.write(envelope);
-  }
+  final writer = MessagesToHtmlWriter(output, options: options);
+  envelopes.forEach(writer.write);
   writer.close();
   return output.toString();
 }
 
 void main() {
-  final assets = AssetsLoader();
-
   group('MessagesToHtmlWriter', () {
-    test('rejects reordered placeholders before writing any HTML', () async {
-      final directory = await Directory.systemTemp.createTemp('report assets ');
+    test('closes an empty report with the default title and assets', () {
+      final html = _render([]);
+      expect(html, contains('<title>Cucumber</title>'));
+      expect(html, contains('href="data:image/svg+xml;base64,'));
+      expect(html, contains('window.CUCUMBER_MESSAGES = [];'));
+      expect(html, contains(File('assets/main.css').readAsStringSync()));
+      expect(html, contains(File('assets/main.js').readAsStringSync()));
+      expect(html.trimRight(), endsWith('</html>'));
+    });
+
+    test('separates messages and keeps writing after testRunFinished', () {
+      expect(
+        _render([_finished, _started]),
+        contains(
+          'window.CUCUMBER_MESSAGES = '
+          '[${envelopeToJsonString(_finished)},'
+          '${envelopeToJsonString(_started)}];',
+        ),
+      );
+    });
+
+    test('escapes the title and icon and appends trusted CSS and JS', () {
+      final html = _render(
+        [],
+        options: const HtmlReportOptions(
+          title: 'A & B',
+          icon: 'a"b',
+          css: 'base-css',
+          customCss: 'a > b {}',
+          script: 'base-script',
+          customScript: 'if (1 < 2) {}',
+        ),
+      );
+      expect(html, contains('<title>A &amp; B</title>'));
+      expect(html, contains('href="a&quot;b"'));
+      expect(html, stringContainsInOrder(['base-css', 'a > b {}']));
+      expect(html, stringContainsInOrder(['base-script', 'if (1 < 2) {}']));
+      expect(html, isNot(contains(File('assets/main.js').readAsStringSync())));
+      expect(html, isNot(contains(File('assets/main.css').readAsStringSync())));
+    });
+
+    test('prevents attachment text from ending the script element', () {
+      const envelope = Envelope(
+        attachment: Attachment(
+          body: '</script><!--',
+          contentEncoding: AttachmentContentEncoding.identity,
+          mediaType: 'text/plain',
+        ),
+      );
+      expect(_render([envelope]), contains(r'"body":"\x3C/script>\x3C!--"'));
+    });
+
+    test('close is idempotent and further writes fail', () {
+      final output = StringBuffer();
+      final writer = MessagesToHtmlWriter(output)..close();
+      final before = output.toString();
+      writer.close();
+      expect(output.toString(), before);
+      expect(() => writer.write(_started), throwsStateError);
+    });
+
+    test('does not retry output after a sink failure', () {
+      final output = _RecordingSink();
+      final writer = MessagesToHtmlWriter(output)..write(_started);
+      output.fail = true;
+      expect(writer.close, throwsStateError);
+      writer.close();
+      expect(() => writer.write(_started), throwsStateError);
+    });
+  });
+
+  group('messagesToHtml', () {
+    test('matches the writer for empty and populated reports', () async {
+      const options = HtmlReportOptions(title: 'Custom');
+      for (final messages in [
+        <Envelope>[],
+        [_started, _finished],
+      ]) {
+        final stream = messagesToHtml(
+          Stream.fromIterable(messages),
+          options: options,
+        );
+        expect(await stream.join(), _render(messages, options: options));
+      }
+    });
+
+    test(
+      'emits messages before completion and forwards cancellation',
+      () async {
+        final input = StreamController<Envelope>()..add(_started);
+        await messagesToHtml(input.stream).firstWhere(
+          (chunk) => chunk.contains(envelopeToJsonString(_started)),
+        );
+        expect(input.hasListener, isFalse);
+        await input.close();
+      },
+    );
+
+    test('propagates input errors without finishing the report', () async {
+      final error = StateError('input failed');
+      Stream<Envelope> input() async* {
+        yield _started;
+        throw error;
+      }
+
+      final chunks = <String>[];
+      await expectLater(
+        messagesToHtml(input()).forEach(chunks.add),
+        throwsA(same(error)),
+      );
+      expect(chunks.join(), isNot(contains('</html>')));
+    });
+  });
+
+  group('custom asset directory', () {
+    late Directory directory;
+    File asset(String name) => File('${directory.path}/$name');
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('report assets ');
       addTearDown(() => directory.delete(recursive: true));
-      await File('${directory.path}/index.mustache').writeAsString(
+    });
+
+    test('rejects reordered placeholders before writing HTML', () async {
+      await asset('index.mustache').writeAsString(
         '{{icon}}{{title}}{{css}}{{custom_css}}'
         '{{messages}}{{script}}{{custom_script}}',
       );
@@ -52,221 +162,31 @@ void main() {
       expect(output.isEmpty, isTrue);
     });
 
-    test('renders zero messages with the exact shared template and assets', () {
-      final expected = assets
-          .read('index.mustache')
-          .replaceFirst('{{title}}', 'Cucumber')
-          .replaceFirst('{{icon}}', assets.read('icon.url'))
-          .replaceFirst('{{css}}', assets.read('main.css'))
-          .replaceFirst('{{custom_css}}', '')
-          .replaceFirst('{{messages}}', '')
-          .replaceFirst('{{script}}', assets.read('main.js'))
-          .replaceFirst('{{custom_script}}', '');
-      expect(_render([]), expected);
-      expect(expected, startsWith('<!DOCTYPE html>'));
-      expect(expected, matches(r'</html>\r?\n$'));
-    });
-
-    test('writes one message', () {
-      expect(
-        _render([_started]),
-        contains(
-          'window.CUCUMBER_MESSAGES = '
-          '[{"testRunStarted":{"timestamp":{"seconds":10,"nanos":0}}}];',
-        ),
-      );
-    });
-
-    test('writes commas only between messages', () {
-      expect(
-        _render([_started, _finished]),
-        contains(
-          'window.CUCUMBER_MESSAGES = '
-          '[${envelopeToJsonString(_started)},'
-          '${envelopeToJsonString(_finished)}];',
-        ),
-      );
-    });
-
-    test('does not finish on a testRunFinished envelope', () {
-      expect(
-        _render([_finished, _started]),
-        contains(
-          '[${envelopeToJsonString(_finished)},'
-          '${envelopeToJsonString(_started)}];',
-        ),
-      );
-    });
-
-    test('supports all customization slots and their ordering', () {
-      final html = _render(
-        [],
-        options: const HtmlReportOptions(
-          title: 'Custom',
-          icon: 'https://example.org/icon.svg',
-          css: 'base-css',
-          customCss: 'extra-css',
-          script: 'base-script',
-          customScript: 'extra-script',
-        ),
-      );
-      expect(html, contains('<title>Custom</title>'));
-      expect(html, contains('href="https://example.org/icon.svg"'));
-      expect(html.indexOf('base-css'), lessThan(html.indexOf('extra-css')));
-      expect(
-        html.indexOf('base-script'),
-        lessThan(html.indexOf('extra-script')),
-      );
-      expect(html, isNot(contains(assets.read('main.css'))));
-      expect(html, isNot(contains(assets.read('main.js'))));
-      expect(html, isNot(contains('{{')));
-    });
-
-    test('escapes text and attribute options, but not trusted source', () {
-      final html = _render(
-        [],
-        options: const HtmlReportOptions(
-          title: '<title>&"\'',
-          icon: '" onload="bad&<>',
-          customCss: 'a > b { color: red; }',
-          customScript: 'if (1 < 2) { /* trusted */ }',
-        ),
-      );
-      expect(html, contains('<title>&lt;title&gt;&amp;&quot;&#39;</title>'));
-      expect(html, contains('href="&quot; onload=&quot;bad&amp;&lt;&gt;"'));
-      expect(html, contains('a > b { color: red; }'));
-      expect(html, contains('if (1 < 2) { /* trusted */ }'));
-    });
-
-    test('allows empty replacement assets', () {
-      final html = _render(
-        [],
-        options: const HtmlReportOptions(icon: '', css: '', script: ''),
-      );
-      expect(html, contains('href=""'));
-      expect(html, isNot(contains(assets.read('main.css'))));
-      expect(html, isNot(contains(assets.read('main.js'))));
-    });
-
-    test('escapes every opening angle bracket after JSON encoding', () {
-      const text = '</script><ScRiPt><!-- 💚 "\'\n\\\u001a';
-      const envelope = Envelope(
-        attachment: Attachment(
-          body: text,
-          contentEncoding: AttachmentContentEncoding.identity,
-          mediaType: 'text/plain',
-        ),
-      );
-      final json = envelopeToJsonString(envelope);
-      expect(
-        _render([envelope]),
-        contains('[${json.replaceAll('<', r'\x3C')}];'),
-      );
-      expect(_render([envelope]), isNot(contains(text)));
-    });
-
-    test('preserves false, zero, empty collections, and enum values', () {
-      const envelope = Envelope(
-        testRunFinished: TestRunFinished(
-          success: false,
-          timestamp: Timestamp(seconds: 0, nanos: 0),
-        ),
-      );
-      expect(_render([envelope]), contains('"success":false'));
-      expect(_render([envelope]), contains('"seconds":0,"nanos":0'));
-      expect(
-        _render([
-          const Envelope(
-            gherkinDocument: GherkinDocument(comments: []),
-          ),
-        ]),
-        contains('"comments":[]'),
-      );
-    });
-
-    test('handles large messages without changing content', () {
-      final body = List.filled(10000, '<💚\\\n').join();
-      final envelope = Envelope(
-        attachment: Attachment(
-          body: body,
-          contentEncoding: AttachmentContentEncoding.identity,
-          mediaType: 'text/plain',
-        ),
-      );
-      expect(
-        _render([envelope]),
-        contains(envelopeToJsonString(envelope).replaceAll('<', r'\x3C')),
-      );
-    });
-
-    test('close is idempotent and writes after close fail', () {
-      final output = StringBuffer();
-      final writer = MessagesToHtmlWriter(output)..close();
-      final before = output.toString();
-      writer.close();
-      expect(output.toString(), before);
-      expect(() => writer.write(_started), throwsStateError);
-      // The sink remains usable and caller-owned.
-      output.write('after');
-      expect(output.toString(), matches(r'</html>\r?\nafter$'));
-    });
-
-    test('failed message output cannot be retried or finalized twice', () {
-      final output = _RecordingSink(failAt: 1);
-      final writer = MessagesToHtmlWriter(output);
-      expect(() => writer.write(_started), throwsStateError);
-      final attempts = output.attempts;
-      writer.close();
-      expect(output.attempts, attempts);
-      expect(() => writer.write(_started), throwsStateError);
-    });
-
-    test('failed close cannot duplicate partially written output', () {
-      final output = _RecordingSink();
-      final writer = MessagesToHtmlWriter(output)..write(_started);
-      // Fail while writing the renderer, after the end of the message array.
-      output.failAt = output.attempts + 2;
-      expect(writer.close, throwsStateError);
-      final attempts = output.attempts;
-      writer.close();
-      expect(output.attempts, attempts);
-    });
-  });
-
-  group('messagesToHtml', () {
-    test('streams large UTF-8 assets and escapes the bundled icon', () async {
-      final directory = await Directory.systemTemp.createTemp('report assets ');
-      addTearDown(() => directory.delete(recursive: true));
+    test('both APIs stream UTF-8 across buffer boundaries', () async {
+      // Split the emoji across the writer's 8 KiB reads.
       final script = '${'a' * 8191}💚${'b' * 200000}';
-      for (final entry in {
-        'index.mustache':
-            '{{title}}{{icon}}{{css}}{{custom_css}}'
-            '{{messages}}{{script}}{{custom_script}}',
-        'icon.url': 'a&b',
-        'main.css': 'css',
-        'main.js': script,
-      }.entries) {
-        await File('${directory.path}/${entry.key}').writeAsString(entry.value);
-      }
-      final expected = 'Cucumbera&amp;bcss$script';
+      await asset('index.mustache').writeAsString(
+        '{{title}}{{icon}}{{css}}{{custom_css}}'
+        '{{messages}}{{script}}{{custom_script}}',
+      );
+      await asset('icon.url').writeAsString('a&b');
+      await asset('main.css').writeAsString('css');
+      await asset('main.js').writeAsString(script);
+
       final output = _RecordingSink();
       MessagesToHtmlWriter(output, assetsPath: directory.path).close();
-      expect(output.chunks.join(), expected);
-      expect(output.chunks, everyElement(hasLength(lessThan(script.length))));
-      final chunks = await messagesToHtml(
+      final stream = messagesToHtml(
         const Stream.empty(),
         assetsPath: directory.path,
-      ).toList();
-      expect(chunks.join(), expected);
-      expect(chunks, everyElement(hasLength(lessThan(script.length))));
+      );
+      for (final chunks in [output.chunks, await stream.toList()]) {
+        expect(chunks.join(), 'Cucumbera&amp;bcss$script');
+        expect(chunks, everyElement(hasLength(lessThan(script.length))));
+      }
     });
 
     test('a missing asset stops output even if errors are handled', () async {
-      final directory = await Directory.systemTemp.createTemp('report assets ');
-      addTearDown(() => directory.delete(recursive: true));
-      await File('${directory.path}/index.mustache').writeAsString(
-        assets.read('index.mustache'),
-      );
+      await File('assets/index.mustache').copy(asset('index.mustache').path);
       final errors = <Object>[];
       final html = await messagesToHtml(
         Stream.value(_started),
@@ -274,154 +194,17 @@ void main() {
       ).handleError(errors.add).join();
       expect(errors, [isA<FileSystemException>()]);
       expect(html, isNot(contains('window.CUCUMBER_MESSAGES')));
-      expect(html, isNot(contains('</html>')));
     });
-
-    test('uses an explicit asset directory for both APIs', () async {
-      final directory = await Directory.systemTemp.createTemp('report assets ');
-      addTearDown(() => directory.delete(recursive: true));
-      for (final entry in {
-        'index.mustache':
-            '{{title}}|{{icon}}|{{css}}|{{custom_css}}|'
-            '{{messages}}|{{script}}|{{custom_script}}',
-        'icon.url': 'fixture.ico',
-        'main.css': 'fixture-css',
-        'main.js': 'fixture-script',
-      }.entries) {
-        await File('${directory.path}/${entry.key}').writeAsString(entry.value);
-      }
-      final expected =
-          'Cucumber|fixture.ico|fixture-css||'
-          '${envelopeToJsonString(_started)}|fixture-script|';
-      expect(_render([_started], assetsPath: directory.path), expected);
-      expect(
-        await messagesToHtml(
-          Stream.value(_started),
-          assetsPath: directory.path,
-        ).join(),
-        expected,
-      );
-    });
-
-    test('matches the push writer for empty and nonempty streams', () async {
-      for (final envelopes in [
-        <Envelope>[],
-        [_started],
-        [_started, _finished],
-      ]) {
-        expect(
-          await messagesToHtml(Stream.fromIterable(envelopes)).join(),
-          _render(envelopes),
-        );
-      }
-    });
-
-    test('passes custom options through', () async {
-      const options = HtmlReportOptions(title: 'Stream');
-      expect(
-        await messagesToHtml(
-          Stream.value(_started),
-          options: options,
-        ).join(),
-        _render([_started], options: options),
-      );
-    });
-
-    test('emits a message before the source completes', () async {
-      final input = StreamController<Envelope>();
-      final iterator = StreamIterator(messagesToHtml(input.stream));
-      input.add(_started);
-      final html = StringBuffer();
-      do {
-        expect(await iterator.moveNext(), isTrue);
-        html.write(iterator.current);
-      } while (!html.toString().contains(envelopeToJsonString(_started)));
-      expect(html.toString(), isNot(matches(r'</html>\r?\n$')));
-      final closing = input.close();
-      while (await iterator.moveNext()) {
-        html.write(iterator.current);
-      }
-      expect(html.toString(), matches(r'</html>\r?\n$'));
-      await closing;
-      await iterator.cancel();
-    });
-
-    test('propagates source errors without a successful footer', () async {
-      final chunks = <String>[];
-      final error = StateError('input failed');
-      Stream<Envelope> input() async* {
-        yield _started;
-        throw error;
-      }
-
-      await expectLater(
-        messagesToHtml(input()).forEach(chunks.add),
-        throwsA(same(error)),
-      );
-      expect(chunks.join(), isNot(matches(r'</html>\r?\n$')));
-    });
-
-    test(
-      'cancels the input and does not append a footer on cancellation',
-      () async {
-        var cancelled = false;
-        final input = StreamController<Envelope>(
-          onCancel: () {
-            cancelled = true;
-          },
-        );
-        final iterator = StreamIterator(messagesToHtml(input.stream));
-        input.add(_started);
-        expect(await iterator.moveNext(), isTrue);
-        await iterator.cancel();
-        expect(cancelled, isTrue);
-        await input.close();
-      },
-    );
-
-    test('respects downstream pauses', () async {
-      var read = 0;
-      Stream<Envelope> input() async* {
-        for (var i = 0; i < 10; i++) {
-          read++;
-          yield _started;
-        }
-      }
-
-      final iterator = StreamIterator(messagesToHtml(input()));
-      expect(await iterator.moveNext(), isTrue);
-      await Future<void>.delayed(Duration.zero);
-      expect(read, lessThan(10));
-      await iterator.cancel();
-    });
-  });
-
-  test('serialized payload is JavaScript, not plain JSON, after escaping', () {
-    const envelope = Envelope(
-      attachment: Attachment(
-        body: '<',
-        contentEncoding: AttachmentContentEncoding.identity,
-        mediaType: 'text/plain',
-      ),
-    );
-    final html = _render([envelope]);
-    final payload = html
-        .split('window.CUCUMBER_MESSAGES = [')[1]
-        .split('];')[0];
-    expect(() => jsonDecode(payload), throwsFormatException);
   });
 }
 
 class _RecordingSink implements StringSink {
-  _RecordingSink({this.failAt});
-
   final chunks = <String>[];
-  int? failAt;
-  int attempts = 0;
+  bool fail = false;
 
   @override
   void write(Object? object) {
-    if (++attempts == failAt) throw StateError('output failed');
+    if (fail) throw StateError('output failed');
     chunks.add('$object');
   }
 

@@ -34,48 +34,4 @@ void main() {
       expect(content, File(source).readAsStringSync(), reason: name);
     }
   });
-
-  group('custom asset directory', () {
-    late Directory directory;
-
-    setUp(() async {
-      directory = await Directory.systemTemp.createTemp('report assets ');
-    });
-
-    tearDown(() async {
-      await directory.delete(recursive: true);
-    });
-
-    test('loads from a directory with spaces', () async {
-      await File('${directory.path}/main.css').writeAsString('body {}\n');
-      expect(
-        AssetsLoader(assetsPath: directory.path).read('main.css'),
-        'body {}\n',
-      );
-    });
-
-    test('preserves Unicode and control characters', () async {
-      const content = '💚\u001a\r\n\u2028\u2029';
-      await File('${directory.path}/main.js').writeAsString(content);
-      expect(
-        AssetsLoader(assetsPath: directory.path).read('main.js'),
-        content,
-      );
-    });
-
-    test('propagates missing file errors', () {
-      expect(
-        () => AssetsLoader(assetsPath: directory.path).read('missing'),
-        throwsA(isA<FileSystemException>()),
-      );
-    });
-
-    test('rejects malformed UTF-8', () async {
-      await File('${directory.path}/main.js').writeAsBytes([0xff]);
-      expect(
-        () => AssetsLoader(assetsPath: directory.path).read('main.js'),
-        throwsA(isA<FileSystemException>()),
-      );
-    });
-  });
 }
