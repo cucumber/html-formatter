@@ -39,6 +39,19 @@ void main() {
   final assets = AssetsLoader();
 
   group('MessagesToHtmlWriter', () {
+    test('rejects reordered placeholders before writing any HTML', () async {
+      final directory = await Directory.systemTemp.createTemp('report assets ');
+      addTearDown(() => directory.delete(recursive: true));
+      await File('${directory.path}/index.mustache').writeAsString(
+        '{{icon}}{{title}}{{css}}{{custom_css}}'
+        '{{messages}}{{script}}{{custom_script}}',
+      );
+      final output = StringBuffer();
+      final writer = MessagesToHtmlWriter(output, assetsPath: directory.path);
+      expect(writer.close, throwsFormatException);
+      expect(output.isEmpty, isTrue);
+    });
+
     test('renders zero messages with the exact shared template and assets', () {
       final expected = assets
           .read('index.mustache')

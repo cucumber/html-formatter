@@ -16,7 +16,9 @@ void main() {
       final source = name == 'index.mustache' || name == 'icon.url'
           ? '../javascript/dist/src/$name'
           : '../javascript/dist/$name';
-      expect(loader.read(name), File(source).readAsStringSync(), reason: name);
+      final content = loader.read(name);
+      expect(content, isNotEmpty, reason: name);
+      expect(content, File(source).readAsStringSync(), reason: name);
     }
   });
 

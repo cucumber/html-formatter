@@ -20,13 +20,18 @@ final class MessagesToHtmlWriter {
        _options = options,
        _assets = AssetsLoader(assetsPath: assetsPath);
 
-  late final List<String> _parts = _assets
-      .read('index.mustache')
-      .split(
-        RegExp(
-          r'\{\{(?:title|icon|css|custom_css|messages|script|custom_script)\}\}',
-        ),
-      );
+  late final List<String> _parts = _readTemplate();
+
+  List<String> _readTemplate() {
+    final template = _assets.read('index.mustache');
+    final placeholder = RegExp(r'\{\{(\w+)\}\}');
+    final names = placeholder.allMatches(template).map((m) => m[1]).join(',');
+    if (names != 'title,icon,css,custom_css,messages,script,custom_script') {
+      throw const FormatException('Unexpected placeholders in index.mustache');
+    }
+    return template.split(placeholder);
+  }
+
   static const _escape = HtmlEscape(
     HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
   );
