@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cucumber_html_formatter/src/assets_loader.dart';
@@ -75,13 +76,50 @@ final class MessagesToHtmlWriter {
 
 /// Converts messages to standalone HTML without buffering the full stream.
 ///
+/// For broadcast input, start listening to the report before emitting messages.
 /// Input completion finishes the report. Errors or cancellation can leave
 /// partial HTML.
 Stream<String> messagesToHtml(
   Stream<Envelope> envelopes, {
   HtmlReportOptions options = const HtmlReportOptions(),
   String? assetsPath,
-}) async* {
+}) {
+  if (!envelopes.isBroadcast) {
+    return _report(envelopes, options, assetsPath);
+  }
+
+  return Stream<String>.multi((output) {
+    final input = StreamController<Envelope>(sync: true);
+    final source = envelopes.listen(
+      input.add,
+      onError: input.addError,
+      onDone: input.close,
+    )..pause();
+    input
+      ..onListen = source.resume
+      ..onPause = source.pause
+      ..onResume = source.resume;
+    final report = _report(input.stream, options, assetsPath).listen(
+      output.addSync,
+      onError: output.addErrorSync,
+      onDone: output.closeSync,
+    );
+    output
+      ..onPause = report.pause
+      ..onResume = report.resume
+      ..onCancel = () async {
+        await source.cancel();
+        unawaited(input.close());
+        await report.cancel();
+      };
+  });
+}
+
+Stream<String> _report(
+  Stream<Envelope> envelopes,
+  HtmlReportOptions options,
+  String? assetsPath,
+) async* {
   final assets = AssetsLoader(assetsPath: assetsPath);
   final template = _Template(
     await assets.open('index.mustache').join(),

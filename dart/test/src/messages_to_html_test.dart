@@ -43,8 +43,9 @@ void main() {
         _render([_finished, _started]),
         contains(
           'window.CUCUMBER_MESSAGES = '
-          '[${envelopeToJsonString(_finished)},'
-          '${envelopeToJsonString(_started)}];',
+          '[{"testRunFinished":{"success":true,'
+          '"timestamp":{"seconds":15,"nanos":0}}},'
+          '{"testRunStarted":{"timestamp":{"seconds":10,"nanos":0}}}];',
         ),
       );
     });
@@ -115,12 +116,14 @@ void main() {
     });
 
     test(
-      'emits messages before completion and forwards cancellation',
+      'captures immediate broadcast messages and forwards cancellation',
       () async {
-        final input = StreamController<Envelope>()..add(_started);
-        await messagesToHtml(input.stream).firstWhere(
+        final input = StreamController<Envelope>.broadcast();
+        final first = messagesToHtml(input.stream).firstWhere(
           (chunk) => chunk.contains(envelopeToJsonString(_started)),
         );
+        input.add(_started);
+        await first;
         expect(input.hasListener, isFalse);
         await input.close();
       },

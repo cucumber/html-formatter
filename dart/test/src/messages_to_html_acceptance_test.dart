@@ -31,26 +31,22 @@ void main() {
           .transform(
             const LineSplitter(),
           );
-      final envelopes = await decodeNdjsonEnvelopes(input).toList();
+      final html = await messagesToHtml(decodeNdjsonEnvelopes(input)).join();
       final original = (await file.readAsLines())
           .where((line) => line.trim().isNotEmpty)
           .map(jsonDecode)
           .toList();
-      expect(
-        envelopes.map((envelope) => envelope.toJson()).toList(),
-        original,
-        reason: 'All CCK fields must survive the supported messages version',
+      final assignment = RegExp(
+        r'^window\.CUCUMBER_MESSAGES = (\[.*\]);\r?$',
+        multiLine: true,
+      ).firstMatch(html);
+      expect(assignment, isNotNull);
+      // Decode JavaScript's hex escape while preserving literal backslashes.
+      final json = assignment![1]!.replaceAllMapped(
+        RegExp(r'\\\\|\\x3C'),
+        (match) => match[0] == r'\\' ? r'\\' : '<',
       );
-      final html = await messagesToHtml(
-        Stream.fromIterable(envelopes),
-      ).join();
-      // Compare the exact serialized segment rather than trying to decode
-      // JavaScript's \x3C escapes as JSON.
-      final expected = envelopes
-          .map(envelopeToJsonString)
-          .map((json) => json.replaceAll('<', r'\x3C'))
-          .join(',');
-      expect(html, contains('window.CUCUMBER_MESSAGES = [$expected];'));
+      expect(jsonDecode(json), original);
       expect(html, startsWith('<!DOCTYPE html>'));
       expect(html, matches(r'</html>\r?\n$'));
     });
