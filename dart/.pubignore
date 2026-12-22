@@ -1,8 +1,6 @@
-Makefile
 build/
 coverage/
 doc/
 test/
 pubspec.lock
 CONTRIBUTING.md
-/lib/src/assets/
