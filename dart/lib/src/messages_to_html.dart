@@ -84,10 +84,6 @@ Stream<String> messagesToHtml(
   HtmlReportOptions options = const HtmlReportOptions(),
   String? assetsPath,
 }) {
-  if (!envelopes.isBroadcast) {
-    return _report(envelopes, options, assetsPath);
-  }
-
   return Stream<String>.multi((output) {
     final input = StreamController<Envelope>(sync: true);
     final source = envelopes.listen(
@@ -108,9 +104,8 @@ Stream<String> messagesToHtml(
       ..onPause = report.pause
       ..onResume = report.resume
       ..onCancel = () async {
-        await source.cancel();
         unawaited(input.close());
-        await report.cancel();
+        await Future.wait([source.cancel(), report.cancel()]);
       };
   });
 }

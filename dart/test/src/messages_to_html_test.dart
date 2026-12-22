@@ -129,6 +129,17 @@ void main() {
       },
     );
 
+    test('cancels an idle single-subscription input', () async {
+      final listening = Completer<void>();
+      final input = StreamController<Envelope>(onListen: listening.complete);
+      final report = messagesToHtml(input.stream).listen(null);
+
+      await listening.future;
+      await report.cancel();
+      expect(input.hasListener, isFalse);
+      await input.close();
+    });
+
     test('propagates input errors without finishing the report', () async {
       final error = StateError('input failed');
       Stream<Envelope> input() async* {
