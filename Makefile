@@ -16,10 +16,13 @@ clean: ## Remove generated assets
 	rm -rf $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) javascript/dist
 .PHONY: .clean
 
-dart/assets/%: javascript/dist/%
+dart/assets:
+	mkdir -p $@
+
+dart/assets/%: javascript/dist/% | dart/assets
 	cp $< $@
 
-dart/assets/%: javascript/dist/src/%
+dart/assets/%: javascript/dist/src/% | dart/assets
 	cp $< $@
 
 ruby/assets/%: javascript/dist/%
