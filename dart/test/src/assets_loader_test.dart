@@ -4,6 +4,19 @@ import 'package:cucumber_html_formatter/src/assets_loader.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('explains how to supply assets when package resolution fails', () {
+    expect(
+      () => AssetsLoader(resolve: (_) => null),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('assetsPath'),
+        ),
+      ),
+    );
+  });
+
   test('packaged assets exactly match the frontend build', () {
     final loader = AssetsLoader();
     for (final name in [

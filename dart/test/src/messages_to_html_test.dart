@@ -212,7 +212,7 @@ void main() {
     });
 
     test('failed message output cannot be retried or finalized twice', () {
-      final output = _FailingSink();
+      final output = _RecordingSink(failAt: 1);
       final writer = MessagesToHtmlWriter(output);
       expect(() => writer.write(_started), throwsStateError);
       final attempts = output.attempts;
@@ -222,9 +222,10 @@ void main() {
     });
 
     test('failed close cannot duplicate partially written output', () {
-      // Prefix and message succeed; writing the renderer in the suffix fails.
-      final output = _FailingSink(failAt: 12);
+      final output = _RecordingSink();
       final writer = MessagesToHtmlWriter(output)..write(_started);
+      // Fail while writing the renderer, after the end of the message array.
+      output.failAt = output.attempts + 2;
       expect(writer.close, throwsStateError);
       final attempts = output.attempts;
       writer.close();
@@ -233,6 +234,49 @@ void main() {
   });
 
   group('messagesToHtml', () {
+    test('streams large UTF-8 assets and escapes the bundled icon', () async {
+      final directory = await Directory.systemTemp.createTemp('report assets ');
+      addTearDown(() => directory.delete(recursive: true));
+      final script = '${'a' * 8191}💚${'b' * 200000}';
+      for (final entry in {
+        'index.mustache':
+            '{{title}}{{icon}}{{css}}{{custom_css}}'
+            '{{messages}}{{script}}{{custom_script}}',
+        'icon.url': 'a&b',
+        'main.css': 'css',
+        'main.js': script,
+      }.entries) {
+        await File('${directory.path}/${entry.key}').writeAsString(entry.value);
+      }
+      final expected = 'Cucumbera&amp;bcss$script';
+      final output = _RecordingSink();
+      MessagesToHtmlWriter(output, assetsPath: directory.path).close();
+      expect(output.chunks.join(), expected);
+      expect(output.chunks, everyElement(hasLength(lessThan(script.length))));
+      final chunks = await messagesToHtml(
+        const Stream.empty(),
+        assetsPath: directory.path,
+      ).toList();
+      expect(chunks.join(), expected);
+      expect(chunks, everyElement(hasLength(lessThan(script.length))));
+    });
+
+    test('a missing asset stops output even if errors are handled', () async {
+      final directory = await Directory.systemTemp.createTemp('report assets ');
+      addTearDown(() => directory.delete(recursive: true));
+      await File('${directory.path}/index.mustache').writeAsString(
+        assets.read('index.mustache'),
+      );
+      final errors = <Object>[];
+      final html = await messagesToHtml(
+        Stream.value(_started),
+        assetsPath: directory.path,
+      ).handleError(errors.add).join();
+      expect(errors, [isA<FileSystemException>()]);
+      expect(html, isNot(contains('window.CUCUMBER_MESSAGES')));
+      expect(html, isNot(contains('</html>')));
+    });
+
     test('uses an explicit asset directory for both APIs', () async {
       final directory = await Directory.systemTemp.createTemp('report assets ');
       addTearDown(() => directory.delete(recursive: true));
@@ -287,13 +331,17 @@ void main() {
       final input = StreamController<Envelope>();
       final iterator = StreamIterator(messagesToHtml(input.stream));
       input.add(_started);
-      expect(await iterator.moveNext(), isTrue);
-      expect(iterator.current, contains(envelopeToJsonString(_started)));
-      expect(iterator.current, isNot(matches(r'</html>\r?\n$')));
+      final html = StringBuffer();
+      do {
+        expect(await iterator.moveNext(), isTrue);
+        html.write(iterator.current);
+      } while (!html.toString().contains(envelopeToJsonString(_started)));
+      expect(html.toString(), isNot(matches(r'</html>\r?\n$')));
       final closing = input.close();
-      expect(await iterator.moveNext(), isTrue);
-      expect(iterator.current, matches(r'</html>\r?\n$'));
-      expect(await iterator.moveNext(), isFalse);
+      while (await iterator.moveNext()) {
+        html.write(iterator.current);
+      }
+      expect(html.toString(), matches(r'</html>\r?\n$'));
       await closing;
       await iterator.cancel();
     });
@@ -364,20 +412,17 @@ void main() {
   });
 }
 
-class _FailingSink implements StringSink {
-  _FailingSink({this.failAt = 1});
+class _RecordingSink implements StringSink {
+  _RecordingSink({this.failAt});
 
-  final int failAt;
-  final _buffer = StringBuffer();
+  final chunks = <String>[];
+  int? failAt;
   int attempts = 0;
 
   @override
   void write(Object? object) {
-    attempts++;
-    if (attempts == failAt) {
-      throw StateError('output failed');
-    }
-    _buffer.write(object);
+    if (++attempts == failAt) throw StateError('output failed');
+    chunks.add('$object');
   }
 
   @override

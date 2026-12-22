@@ -20,26 +20,13 @@ final class MessagesToHtmlWriter {
        _options = options,
        _assets = AssetsLoader(assetsPath: assetsPath);
 
-  late final List<String> _parts = _readTemplate();
-
-  List<String> _readTemplate() {
-    final template = _assets.read('index.mustache');
-    final placeholder = RegExp(r'\{\{(\w+)\}\}');
-    final names = placeholder.allMatches(template).map((m) => m[1]).join(',');
-    if (names != 'title,icon,css,custom_css,messages,script,custom_script') {
-      throw const FormatException('Unexpected placeholders in index.mustache');
-    }
-    return template.split(placeholder);
-  }
-
-  static const _escape = HtmlEscape(
-    HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
-  );
-
   final StringSink _out;
   final HtmlReportOptions _options;
   final AssetsLoader _assets;
-  bool _started = false;
+  late final _Template _template = _Template(
+    _assets.read('index.mustache'),
+    _options,
+  );
   bool _first = true;
   bool _closed = false;
 
@@ -50,11 +37,12 @@ final class MessagesToHtmlWriter {
     if (_closed) {
       throw StateError('Stream closed');
     }
-    final json = envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
+    final json = _encode(envelope);
     // A partially failed sink write cannot safely be retried.
     _closed = true;
-    _start();
-    if (!_first) {
+    if (_first) {
+      _writeParts(_template.header);
+    } else {
       _out.write(',');
     }
     _out.write(json);
@@ -62,21 +50,14 @@ final class MessagesToHtmlWriter {
     _closed = false;
   }
 
-  void _start() {
-    if (_started) {
-      return;
+  void _writeParts(List<_Part> parts) {
+    for (final part in parts) {
+      if (part.asset case final name?) {
+        _assets.writeTo(name, _out, escape: part.escape);
+      } else {
+        _out.write(part.text);
+      }
     }
-    _out
-      ..write(_parts[0])
-      ..write(_escape.convert(_options.title))
-      ..write(_parts[1])
-      ..write(_escape.convert(_options.icon ?? _assets.read('icon.url')))
-      ..write(_parts[2])
-      ..write(_options.css ?? _assets.read('main.css'))
-      ..write(_parts[3])
-      ..write(_options.customCss)
-      ..write(_parts[4]);
-    _started = true;
   }
 
   /// Finishes the report without closing the caller's sink.
@@ -87,13 +68,8 @@ final class MessagesToHtmlWriter {
       return;
     }
     _closed = true;
-    _start();
-    _out
-      ..write(_parts[5])
-      ..write(_options.script ?? _assets.read('main.js'))
-      ..write(_parts[6])
-      ..write(_options.customScript)
-      ..write(_parts[7]);
+    if (_first) _writeParts(_template.header);
+    _writeParts(_template.footer);
   }
 }
 
@@ -106,18 +82,92 @@ Stream<String> messagesToHtml(
   HtmlReportOptions options = const HtmlReportOptions(),
   String? assetsPath,
 }) async* {
-  final buffer = StringBuffer();
-  final writer = MessagesToHtmlWriter(
-    buffer,
-    options: options,
-    assetsPath: assetsPath,
+  final assets = AssetsLoader(assetsPath: assetsPath);
+  final template = _Template(
+    await assets.open('index.mustache').join(),
+    options,
   );
+  var first = true;
   await for (final envelope in envelopes) {
-    writer.write(envelope);
-    final chunk = buffer.toString();
-    buffer.clear();
+    final json = _encode(envelope);
+    if (first) {
+      // Stop on a resource error even if the listener keeps listening.
+      await for (final chunk in _render(template.header, assets)) {
+        yield chunk;
+      }
+      first = false;
+    } else {
+      yield ',';
+    }
+    yield json;
+  }
+  final remaining = [if (first) ...template.header, ...template.footer];
+  await for (final chunk in _render(remaining, assets)) {
     yield chunk;
   }
-  writer.close();
-  yield buffer.toString();
+}
+
+Stream<String> _render(List<_Part> parts, AssetsLoader assets) async* {
+  for (final part in parts) {
+    if (part.asset case final name?) {
+      final chunks = assets.open(name);
+      yield* part.escape?.bind(chunks) ?? chunks;
+    } else if (part.text.isNotEmpty) {
+      yield part.text;
+    }
+  }
+}
+
+String _encode(Envelope envelope) =>
+    envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
+
+// Both output paths use the same template, with file reads deferred until
+// their position in the report is reached.
+final class _Template {
+  _Template(String template, HtmlReportOptions options) {
+    final placeholder = RegExp(r'\{\{(\w+)\}\}');
+    final names = placeholder.allMatches(template).map((m) => m[1]).join(',');
+    if (names != 'title,icon,css,custom_css,messages,script,custom_script') {
+      throw const FormatException('Unexpected placeholders in index.mustache');
+    }
+    final parts = template.split(placeholder);
+    const escape = HtmlEscape(
+      HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
+    );
+    header = [
+      _Part(parts[0]),
+      _Part(escape.convert(options.title)),
+      _Part(parts[1]),
+      _Part.resource('icon.url', options.icon, escape: escape),
+      _Part(parts[2]),
+      _Part.resource('main.css', options.css),
+      _Part(parts[3]),
+      _Part(options.customCss),
+      _Part(parts[4]),
+    ];
+    footer = [
+      _Part(parts[5]),
+      _Part.resource('main.js', options.script),
+      _Part(parts[6]),
+      _Part(options.customScript),
+      _Part(parts[7]),
+    ];
+  }
+
+  late final List<_Part> header;
+  late final List<_Part> footer;
+}
+
+final class _Part {
+  _Part(this.text) : asset = null, escape = null;
+
+  _Part.resource(String name, String? replacement, {this.escape})
+    : asset = replacement == null ? name : null,
+      text = replacement == null
+          ? ''
+          : escape?.convert(replacement) ?? replacement;
+
+  final String text;
+  final String? asset;
+  final HtmlEscape? escape;
 }
