@@ -2,16 +2,16 @@
 
 [![pub package](https://img.shields.io/pub/v/cucumber_html_formatter.svg)](https://pub.dev/packages/cucumber_html_formatter)
 
-Renders [Cucumber Messages](https://github.com/cucumber/messages) as standalone
-HTML reports using [Cucumber's React components](https://github.com/cucumber/react-components).
+[Cucumber HTML Formatter](https://github.com/cucumber/html-formatter) turns
+[Cucumber Messages](https://github.com/cucumber/messages) into customizable
+standalone HTML reports.
 
-This package provides an incremental writer and a stream converter.
-Reports include the renderer and styles.
-
-Supports desktop Dart on Linux/macOS/Windows. Compiled apps must ship
-the asset directory and pass `assetsPath` to the formatter.
+This package provides a stream converter and an incremental writer for Dart
+on Linux, macOS and Windows.
 
 See the [example](https://github.com/cucumber/html-formatter/blob/main/dart/example/main.dart)
-for converting NDJSON to HTML.
+for converting NDJSON to HTML. If you compile to an executable, ship the assets
+and pass their directory as `assetsPath`.
 
-For general information see the repository root [README](https://github.com/cucumber/html-formatter/blob/main/README.md).
+For general information about Cucumber HTML Formatter and the other language
+implementations, see the repository root [README](https://github.com/cucumber/html-formatter/blob/main/README.md).
