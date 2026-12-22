@@ -10,18 +10,16 @@ dart_assets = $(addprefix dart/assets/,$(assets))
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make <target>\n\nWhere <target> is one of:\n"} /^[$$()% a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
 
-prepare: $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) ## Build javascript module and copy required artifacts to java and ruby projects
+prepare: $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) ## Build and copy shared JavaScript assets
 
-clean: ## Remove javascript built module and related artifacts from java and ruby projects
+clean: ## Remove generated assets
 	rm -rf $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) javascript/dist
 .PHONY: .clean
 
 dart/assets/%: javascript/dist/%
-	mkdir -p $(@D)
 	cp $< $@
 
 dart/assets/%: javascript/dist/src/%
-	mkdir -p $(@D)
 	cp $< $@
 
 ruby/assets/%: javascript/dist/%

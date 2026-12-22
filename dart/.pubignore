@@ -5,3 +5,4 @@ doc/
 test/
 pubspec.lock
 CONTRIBUTING.md
+/lib/src/assets/

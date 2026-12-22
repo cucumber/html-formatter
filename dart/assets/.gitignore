@@ -1,0 +1,7 @@
+# Generated files.
+*.html
+*.js
+*.css
+*.txt
+*.url
+*.mustache
