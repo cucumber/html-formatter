@@ -67,7 +67,7 @@ jobs:
           -- --test-randomize-ordering-seed=random
 
       - name: Test in Chrome
-        run: dart test -platform chrome
+        run: dart test --platform chrome
 
       - name: Verify standalone executable
         shell: bash
