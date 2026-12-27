@@ -13,3 +13,15 @@ Future<void> main() async {
   await stdout.addStream(report.transform(utf8.encoder));
   await stdout.flush();
 }
+
+/// Writes individual envelopes to a caller-owned sink with a custom title.
+void writeReport(Iterable<Envelope> messages, StringSink output) {
+  final writer = MessagesToHtmlWriter(
+    output,
+    options: const HtmlReportOptions(title: 'Acceptance tests'),
+  );
+  for (final message in messages) {
+    writer.write(message);
+  }
+  writer.close();
+}

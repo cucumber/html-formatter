@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:cucumber_html_formatter/cucumber_html_formatter.dart';
+import 'package:cucumber_html_formatter/src/assets.g.dart' as assets;
 import 'package:cucumber_messages/cucumber_messages.dart';
 import 'package:test/test.dart';
 
@@ -28,30 +28,22 @@ String _render(
 }
 
 void main() {
-  String readAsset(String path) =>
-      File('../javascript/dist/$path').readAsStringSync();
-  final css = readAsset('main.css');
-  final script = readAsset('main.js');
+  final css = assets.css.join();
+  final script = assets.script.join();
 
   group('MessagesToHtmlWriter', () {
     test('closes an empty report with the default title and assets', () {
-      const escape = HtmlEscape(
-        HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
+      expect(
+        _render([]),
+        stringContainsInOrder([
+          '<title>Cucumber</title>',
+          'href="data:image/svg+xml;base64,',
+          css,
+          'window.CUCUMBER_MESSAGES = [];',
+          script,
+          '</html>',
+        ]),
       );
-      final replacements = {
-        'title': 'Cucumber',
-        'icon': escape.convert(readAsset('src/icon.url')),
-        'css': css,
-        'custom_css': '',
-        'messages': '',
-        'script': script,
-        'custom_script': '',
-      };
-      final expected = readAsset('src/index.mustache').replaceAllMapped(
-        RegExp(r'\{\{(\w+)\}\}'),
-        (match) => replacements[match[1]]!,
-      );
-      expect(_render([]), expected);
     });
 
     test('separates messages and keeps writing after testRunFinished', () {

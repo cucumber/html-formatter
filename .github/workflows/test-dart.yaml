@@ -66,6 +66,9 @@ jobs:
           dart run coverage:test_with_coverage --fail-under 100
           -- --test-randomize-ordering-seed=random
 
+      - name: Test in Chrome
+        run: dart test -platform chrome
+
       - name: Verify standalone executable
         shell: bash
         run: |
