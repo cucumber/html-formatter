@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
-- [Dart] Add `cucumber_html_formatter` initial implementation.
+- [Dart] Add `cucumber_html_formatter` initial implementation ([#591](https://github.com/cucumber/html-formatter/pull/591)).
 
 ### Changed
 - [.NET] Test project and workflows now use .NET 10, as .NET 8 is out of support. ([#584](https://github.com/cucumber/html-formatter/pull/584))
