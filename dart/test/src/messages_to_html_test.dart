@@ -97,6 +97,23 @@ void main() {
       expect(_render([envelope]), contains(r'"body":"\x3C/script>\x3C!--"'));
     });
 
+    test('matches Java control escapes and preserves literal text', () {
+      const envelope = Envelope(
+        attachment: Attachment(
+          body:
+              '\x1b[31m'
+              r'\u001b'
+              '\\\x0f',
+          contentEncoding: AttachmentContentEncoding.identity,
+          mediaType: 'text/plain',
+        ),
+      );
+      expect(
+        _render([envelope]),
+        contains(r'"body":"\u001B[31m\\u001b\\\u000F"'),
+      );
+    });
+
     test('close is idempotent and further writes fail', () {
       final output = StringBuffer();
       final writer = MessagesToHtmlWriter(output)..close();
@@ -182,6 +199,18 @@ void main() {
         throwsA(same(error)),
       );
       expect(chunks.join(), isNot(contains('</html>')));
+    });
+
+    test('stops listening on error even if the consumer handles it', () async {
+      final input = StreamController<Envelope>.broadcast();
+      final errors = <Object>[];
+      final done = messagesToHtml(input.stream).handleError(errors.add).join();
+      final error = StateError('input failed');
+      input.addError(error);
+      expect(await done, isEmpty);
+      expect(errors, [error]);
+      expect(input.hasListener, isFalse);
+      await input.close();
     });
   });
 }

@@ -15,11 +15,10 @@ final class MessagesToHtmlWriter {
     StringSink out, {
     HtmlReportOptions options = const HtmlReportOptions(),
   }) : _out = out,
-       _options = options;
+       _template = _Template(options);
 
   final StringSink _out;
-  final HtmlReportOptions _options;
-  late final _Template _template = _Template(_options);
+  final _Template _template;
   bool _first = true;
   bool _closed = false;
 
@@ -68,6 +67,8 @@ Stream<String> messagesToHtml(
   HtmlReportOptions options = const HtmlReportOptions(),
 }) {
   return Stream<String>.multi((output) {
+    // Listen immediately so a broadcast source cannot lose events before
+    // the async generator starts. Forward pauses while it yields the header.
     final input = StreamController<Envelope>(sync: true);
     final source = envelopes.listen(
       input.add,
@@ -121,8 +122,20 @@ Stream<String> _report(
   }
 }
 
-String _encode(Envelope envelope) =>
-    envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
+// Match the Java formatter's JSON control escapes. Consume escaped backslashes
+// in pairs so literal text such as \u001b is preserved.
+final _controlEscape = RegExp(r'\\\\|\\u00[01][a-f]');
+
+String _encode(Envelope envelope) {
+  final json = envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
+  if (!json.contains(r'\u00')) return json;
+  return json.replaceAllMapped(_controlEscape, (match) {
+    final escape = match[0]!;
+    return escape.length == 2
+        ? escape
+        : r'\u' + escape.substring(2).toUpperCase();
+  });
+}
 
 // Both output paths use the template split at build time.
 final class _Template {

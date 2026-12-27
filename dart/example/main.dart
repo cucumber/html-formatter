@@ -9,10 +9,7 @@ import 'package:cucumber_messages/cucumber_messages.dart';
 /// `dart run example/main.dart < messages.ndjson > report.html`
 Future<void> main() async {
   final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
-  final report = messagesToHtml(
-    decodeNdjsonEnvelopes(lines),
-    options: const HtmlReportOptions(title: 'Acceptance tests'),
-  );
+  final report = messagesToHtml(decodeNdjsonEnvelopes(lines));
   await stdout.addStream(report.transform(utf8.encoder));
   await stdout.flush();
 }
