@@ -34,7 +34,8 @@ Once you have Node.js installed, you can use:
 
     make prepare
 
-This will build the Javascript package and copy the required artifacts to the Java, Ruby and Dart packages.
+This will build the Javascript package, copy its resources for Java, Ruby and
+.NET, and generate Dart source containing the same resources.
 
 ### Screenshots
 

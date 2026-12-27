@@ -10,8 +10,9 @@ This package provides a stream converter and an incremental writer for Dart
 on Linux, macOS and Windows.
 
 See the [example](https://github.com/cucumber/html-formatter/blob/main/dart/example/main.dart)
-for converting NDJSON to HTML. If you compile to an executable, ship the assets
-and pass their directory as `assetsPath`.
+for converting NDJSON to HTML. The template, stylesheet, renderer and icon are
+built into the package. An executable compiled with `dart compile exe` can
+generate reports without any accompanying asset files.
 
 For general information about Cucumber HTML Formatter and the other language
 implementations, see the repository root [README](https://github.com/cucumber/html-formatter/blob/main/README.md).
