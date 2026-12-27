@@ -92,23 +92,6 @@ void main() {
     expect(_render([envelope]), contains(r'"body":"\x3C/script>\x3C!--"'));
   });
 
-  test('matches Java control escapes and preserves literal text', () {
-    const envelope = Envelope(
-      attachment: Attachment(
-        body:
-            '\x1b[31m'
-            r'\u001b'
-            '\\\x0f',
-        contentEncoding: AttachmentContentEncoding.identity,
-        mediaType: 'text/plain',
-      ),
-    );
-    expect(
-      _render([envelope]),
-      contains(r'"body":"\u001B[31m\\u001b\\\u000F"'),
-    );
-  });
-
   test('close is idempotent and further writes fail', () {
     final output = StringBuffer();
     final writer = MessagesToHtmlWriter(output)..close();

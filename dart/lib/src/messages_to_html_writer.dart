@@ -30,7 +30,7 @@ final class MessagesToHtmlWriter {
   /// Throws [StateError] after [close] or a synchronous output failure.
   void write(Envelope envelope) {
     if (_closed) throw StateError('Writer closed');
-    final json = _encode(envelope);
+    final json = envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
 
     // A partially failed sink write cannot safely be retried.
     _closed = true;
@@ -80,16 +80,4 @@ final class MessagesToHtmlWriter {
       ..write(_options.customScript)
       ..write(assets.templateParts[7]);
   }
-}
-
-// Match Java's control escapes without changing literal text such as \u001b.
-final _controlEscape = RegExp(r'\\\\|\\u00[01][a-f]');
-
-String _encode(Envelope envelope) {
-  final json = envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
-  if (!json.contains(r'\u00')) return json;
-  return json.replaceAllMapped(_controlEscape, (match) {
-    final escape = match[0]!;
-    return escape.substring(0, 2) + escape.substring(2).toUpperCase();
-  });
 }
