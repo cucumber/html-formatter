@@ -3,6 +3,6 @@
 build/
 coverage/
 doc/api/
-/assets/
-/lib/src/assets.g.dart
-/THIRD_PARTY_NOTICES.txt
+assets/
+lib/src/assets.g.dart
+THIRD_PARTY_NOTICES.txt
