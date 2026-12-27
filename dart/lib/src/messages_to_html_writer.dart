@@ -16,9 +16,8 @@ final class MessagesToHtmlWriter {
   }) : _out = out,
        _options = options;
 
-  static const _escape = HtmlEscape(
-    HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
-  );
+  static const _escapeTitle = HtmlEscape(HtmlEscapeMode.element);
+  static const _escapeIcon = HtmlEscape(HtmlEscapeMode.attribute);
 
   final StringSink _out;
   final HtmlReportOptions _options;
@@ -47,9 +46,9 @@ final class MessagesToHtmlWriter {
   void _writeHeader() {
     _out
       ..write(assets.templateParts[0])
-      ..write(_escape.convert(_options.title))
+      ..write(_escapeTitle.convert(_options.title))
       ..write(assets.templateParts[1])
-      ..write(_escape.convert(_options.icon ?? assets.icon))
+      ..write(_escapeIcon.convert(_options.icon ?? assets.icon))
       ..write(assets.templateParts[2]);
     _writeAsset(_options.css, assets.css);
     _out

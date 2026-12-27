@@ -65,16 +65,16 @@ void main() {
     final html = _render(
       [],
       options: const HtmlReportOptions(
-        title: 'A & B',
-        icon: 'a"b',
+        title: 'A & "B" </title>',
+        icon: 'a"b&c',
         css: 'base-css',
         customCss: 'a > b {}',
         script: 'base-script',
         customScript: 'if (1 < 2) {}',
       ),
     );
-    expect(html, contains('<title>A &amp; B</title>'));
-    expect(html, contains('href="a&quot;b"'));
+    expect(html, contains('<title>A &amp; "B" &lt;/title&gt;</title>'));
+    expect(html, contains('href="a&quot;b&amp;c"'));
     expect(html, stringContainsInOrder(['base-css', 'a > b {}']));
     expect(html, stringContainsInOrder(['base-script', 'if (1 < 2) {}']));
     expect(html, isNot(contains(script)));
