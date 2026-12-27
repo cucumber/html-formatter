@@ -27,6 +27,5 @@ Run these commands from the `dart/` directory before opening a pull request:
 dart format --output=none --set-exit-if-changed .
 dart analyze --fatal-infos
 dart run coverage:test_with_coverage --fail-under 100
-dart test -p chrome -c dart2js,dart2wasm
 dart pub publish --dry-run
 ```
