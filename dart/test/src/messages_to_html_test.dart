@@ -157,9 +157,9 @@ void main() {
       'captures immediate broadcast messages and forwards cancellation',
       () async {
         final input = StreamController<Envelope>.broadcast();
-        final first = messagesToHtml(input.stream).firstWhere(
-          (chunk) => chunk.contains(envelopeToJsonString(_started)),
-        );
+        final first = messagesToHtml(
+          input.stream,
+        ).firstWhere((chunk) => chunk.contains(envelopeToJsonString(_started)));
         input.add(_started);
         await first;
         expect(input.hasListener, isFalse);
