@@ -13,6 +13,7 @@ analyzer:
     unrelated_type_equality_checks: warning
 
   exclude:
+    - lib/src/assets.g.dart
     - test/.test_coverage.dart
     - lib/generated_plugin_registrant.dart
 

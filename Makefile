@@ -3,7 +3,7 @@ assets = main.css main.js main.js.LICENSE.txt index.mustache icon.url
 ruby_assets = $(addprefix ruby/assets/,$(assets))
 java_assets = $(addprefix java/src/main/resources/io/cucumber/htmlformatter/,$(assets))
 dotnet_assets = $(addprefix dotnet/Cucumber.HtmlFormatter/Resources/,$(assets))
-dart_assets = $(addprefix dart/assets/,$(assets))
+dart_assets = dart/lib/src/assets.g.dart dart/THIRD_PARTY_NOTICES.txt
 
 .DEFAULT_GOAL = help
 
@@ -16,13 +16,10 @@ clean: ## Remove generated assets
 	rm -rf $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) javascript/dist
 .PHONY: .clean
 
-dart/assets:
-	mkdir -p $@
+dart/lib/src/assets.g.dart: dart/tool/generate-assets.mjs javascript/dist/main.js javascript/dist/main.css javascript/dist/src/index.mustache javascript/dist/src/icon.url
+	node $<
 
-dart/assets/%: javascript/dist/% | dart/assets
-	cp $< $@
-
-dart/assets/%: javascript/dist/src/% | dart/assets
+dart/THIRD_PARTY_NOTICES.txt: javascript/dist/main.js.LICENSE.txt
 	cp $< $@
 
 ruby/assets/%: javascript/dist/%
@@ -51,5 +48,5 @@ javascript/dist/main.js.LICENSE.txt: javascript/dist/main.js
 
 javascript/dist/main.css: javascript/dist/main.js
 
-javascript/dist/main.js: javascript/package.json $(javascript_source)
+javascript/dist/main.js: javascript/package.json javascript/package-lock.json $(javascript_source)
 	cd javascript && npm install-ci-test && npm run build
