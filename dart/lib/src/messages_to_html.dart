@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cucumber_html_formatter/src/assets_loader.dart';
+import 'package:cucumber_html_formatter/src/assets.g.dart' as assets;
 import 'package:cucumber_html_formatter/src/html_report_options.dart';
 import 'package:cucumber_messages/cucumber_messages.dart';
 
@@ -11,23 +11,15 @@ import 'package:cucumber_messages/cucumber_messages.dart';
 /// or close it to observe asynchronous IO errors.
 final class MessagesToHtmlWriter {
   /// Creates a writer using [out] and optional report customizations.
-  ///
-  /// Uses packaged resources unless [assetsPath] names an asset directory.
   MessagesToHtmlWriter(
     StringSink out, {
     HtmlReportOptions options = const HtmlReportOptions(),
-    String? assetsPath,
   }) : _out = out,
-       _options = options,
-       _assets = AssetsLoader(assetsPath: assetsPath);
+       _options = options;
 
   final StringSink _out;
   final HtmlReportOptions _options;
-  final AssetsLoader _assets;
-  late final _Template _template = _Template(
-    _assets.read('index.mustache'),
-    _options,
-  );
+  late final _Template _template = _Template(_options);
   bool _first = true;
   bool _closed = false;
 
@@ -51,15 +43,7 @@ final class MessagesToHtmlWriter {
     _closed = false;
   }
 
-  void _writeParts(List<_Part> parts) {
-    for (final part in parts) {
-      if (part.asset case final name?) {
-        _assets.writeTo(name, _out, escape: part.escape);
-      } else {
-        _out.write(part.text);
-      }
-    }
-  }
+  void _writeParts(List<String> parts) => parts.forEach(_out.write);
 
   /// Finishes the report without closing the caller's sink.
   ///
@@ -82,7 +66,6 @@ final class MessagesToHtmlWriter {
 Stream<String> messagesToHtml(
   Stream<Envelope> envelopes, {
   HtmlReportOptions options = const HtmlReportOptions(),
-  String? assetsPath,
 }) {
   return Stream<String>.multi((output) {
     final input = StreamController<Envelope>(sync: true);
@@ -95,7 +78,7 @@ Stream<String> messagesToHtml(
       ..onListen = source.resume
       ..onPause = source.pause
       ..onResume = source.resume;
-    final report = _report(input.stream, options, assetsPath).listen(
+    final report = _report(input.stream, options).listen(
       output.addSync,
       onError: output.addErrorSync,
       onDone: output.closeSync,
@@ -113,20 +96,14 @@ Stream<String> messagesToHtml(
 Stream<String> _report(
   Stream<Envelope> envelopes,
   HtmlReportOptions options,
-  String? assetsPath,
 ) async* {
-  final assets = AssetsLoader(assetsPath: assetsPath);
-  final template = _Template(
-    await assets.open('index.mustache').join(),
-    options,
-  );
+  final template = _Template(options);
   var first = true;
   await for (final envelope in envelopes) {
     final json = _encode(envelope);
     if (first) {
-      // Stop on a resource error even if the listener keeps listening.
-      await for (final chunk in _render(template.header, assets)) {
-        yield chunk;
+      for (final chunk in template.header) {
+        if (chunk.isNotEmpty) yield chunk;
       }
       first = false;
     } else {
@@ -134,73 +111,45 @@ Stream<String> _report(
     }
     yield json;
   }
-  final remaining = [if (first) ...template.header, ...template.footer];
-  await for (final chunk in _render(remaining, assets)) {
-    yield chunk;
-  }
-}
-
-Stream<String> _render(List<_Part> parts, AssetsLoader assets) async* {
-  for (final part in parts) {
-    if (part.asset case final name?) {
-      final chunks = assets.open(name);
-      yield* part.escape?.bind(chunks) ?? chunks;
-    } else if (part.text.isNotEmpty) {
-      yield part.text;
+  if (first) {
+    for (final chunk in template.header) {
+      if (chunk.isNotEmpty) yield chunk;
     }
+  }
+  for (final chunk in template.footer) {
+    if (chunk.isNotEmpty) yield chunk;
   }
 }
 
 String _encode(Envelope envelope) =>
     envelopeToJsonString(envelope).replaceAll('<', r'\x3C');
 
-// Both output paths use the same template, with file reads deferred until
-// their position in the report is reached.
+// Both output paths use the template split at build time.
 final class _Template {
-  _Template(String template, HtmlReportOptions options) {
-    final placeholder = RegExp(r'\{\{(\w+)\}\}');
-    final names = placeholder.allMatches(template).map((m) => m[1]).join(',');
-    if (names != 'title,icon,css,custom_css,messages,script,custom_script') {
-      throw const FormatException('Unexpected placeholders in index.mustache');
-    }
-    final parts = template.split(placeholder);
-    const escape = HtmlEscape(
-      HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
-    );
-    header = [
-      _Part(parts[0]),
-      _Part(escape.convert(options.title)),
-      _Part(parts[1]),
-      _Part.resource('icon.url', options.icon, escape: escape),
-      _Part(parts[2]),
-      _Part.resource('main.css', options.css),
-      _Part(parts[3]),
-      _Part(options.customCss),
-      _Part(parts[4]),
-    ];
-    footer = [
-      _Part(parts[5]),
-      _Part.resource('main.js', options.script),
-      _Part(parts[6]),
-      _Part(options.customScript),
-      _Part(parts[7]),
-    ];
-  }
+  _Template(HtmlReportOptions options)
+    : header = [
+        assets.templateParts[0],
+        _escape.convert(options.title),
+        assets.templateParts[1],
+        _escape.convert(options.icon ?? assets.icon),
+        assets.templateParts[2],
+        if (options.css case final css?) css else ...assets.css,
+        assets.templateParts[3],
+        options.customCss,
+        assets.templateParts[4],
+      ],
+      footer = [
+        assets.templateParts[5],
+        if (options.script case final script?) script else ...assets.script,
+        assets.templateParts[6],
+        options.customScript,
+        assets.templateParts[7],
+      ];
 
-  late final List<_Part> header;
-  late final List<_Part> footer;
-}
+  static const _escape = HtmlEscape(
+    HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
+  );
 
-final class _Part {
-  _Part(this.text) : asset = null, escape = null;
-
-  _Part.resource(String name, String? replacement, {this.escape})
-    : asset = replacement == null ? name : null,
-      text = replacement == null
-          ? ''
-          : escape?.convert(replacement) ?? replacement;
-
-  final String text;
-  final String? asset;
-  final HtmlEscape? escape;
+  final List<String> header;
+  final List<String> footer;
 }

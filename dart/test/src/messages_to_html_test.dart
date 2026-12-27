@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cucumber_html_formatter/cucumber_html_formatter.dart';
@@ -27,15 +28,30 @@ String _render(
 }
 
 void main() {
+  String readAsset(String path) =>
+      File('../javascript/dist/$path').readAsStringSync();
+  final css = readAsset('main.css');
+  final script = readAsset('main.js');
+
   group('MessagesToHtmlWriter', () {
     test('closes an empty report with the default title and assets', () {
-      final html = _render([]);
-      expect(html, contains('<title>Cucumber</title>'));
-      expect(html, contains('href="data:image/svg+xml;base64,'));
-      expect(html, contains('window.CUCUMBER_MESSAGES = [];'));
-      expect(html, contains(File('assets/main.css').readAsStringSync()));
-      expect(html, contains(File('assets/main.js').readAsStringSync()));
-      expect(html.trimRight(), endsWith('</html>'));
+      const escape = HtmlEscape(
+        HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true),
+      );
+      final replacements = {
+        'title': 'Cucumber',
+        'icon': escape.convert(readAsset('src/icon.url')),
+        'css': css,
+        'custom_css': '',
+        'messages': '',
+        'script': script,
+        'custom_script': '',
+      };
+      final expected = readAsset('src/index.mustache').replaceAllMapped(
+        RegExp(r'\{\{(\w+)\}\}'),
+        (match) => replacements[match[1]]!,
+      );
+      expect(_render([]), expected);
     });
 
     test('separates messages and keeps writing after testRunFinished', () {
@@ -66,8 +82,8 @@ void main() {
       expect(html, contains('href="a&quot;b"'));
       expect(html, stringContainsInOrder(['base-css', 'a > b {}']));
       expect(html, stringContainsInOrder(['base-script', 'if (1 < 2) {}']));
-      expect(html, isNot(contains(File('assets/main.js').readAsStringSync())));
-      expect(html, isNot(contains(File('assets/main.css').readAsStringSync())));
+      expect(html, isNot(contains(script)));
+      expect(html, isNot(contains(css)));
     });
 
     test('prevents attachment text from ending the script element', () {
@@ -115,6 +131,19 @@ void main() {
       }
     });
 
+    test('both APIs emit bundled assets in UTF-8-safe chunks', () async {
+      final output = _RecordingSink();
+      MessagesToHtmlWriter(output).close();
+      final stream = await messagesToHtml(const Stream.empty()).toList();
+      for (final chunks in [output.chunks, stream]) {
+        final decoded = await Stream.fromIterable(
+          chunks,
+        ).transform(utf8.encoder).transform(utf8.decoder).join();
+        expect(decoded, _render([]));
+        expect(chunks, everyElement(hasLength(lessThan(script.length))));
+      }
+    });
+
     test(
       'captures immediate broadcast messages and forwards cancellation',
       () async {
@@ -153,61 +182,6 @@ void main() {
         throwsA(same(error)),
       );
       expect(chunks.join(), isNot(contains('</html>')));
-    });
-  });
-
-  group('custom asset directory', () {
-    late Directory directory;
-    File asset(String name) => File('${directory.path}/$name');
-
-    setUp(() async {
-      directory = await Directory.systemTemp.createTemp('report assets ');
-      addTearDown(() => directory.delete(recursive: true));
-    });
-
-    test('rejects reordered placeholders before writing HTML', () async {
-      await asset('index.mustache').writeAsString(
-        '{{icon}}{{title}}{{css}}{{custom_css}}'
-        '{{messages}}{{script}}{{custom_script}}',
-      );
-      final output = StringBuffer();
-      final writer = MessagesToHtmlWriter(output, assetsPath: directory.path);
-      expect(writer.close, throwsFormatException);
-      expect(output.isEmpty, isTrue);
-    });
-
-    test('both APIs stream UTF-8 across buffer boundaries', () async {
-      // Split the emoji across the writer's 8 KiB reads.
-      final script = '${'a' * 8191}💚${'b' * 200000}';
-      await asset('index.mustache').writeAsString(
-        '{{title}}{{icon}}{{css}}{{custom_css}}'
-        '{{messages}}{{script}}{{custom_script}}',
-      );
-      await asset('icon.url').writeAsString('a&b');
-      await asset('main.css').writeAsString('css');
-      await asset('main.js').writeAsString(script);
-
-      final output = _RecordingSink();
-      MessagesToHtmlWriter(output, assetsPath: directory.path).close();
-      final stream = messagesToHtml(
-        const Stream.empty(),
-        assetsPath: directory.path,
-      );
-      for (final chunks in [output.chunks, await stream.toList()]) {
-        expect(chunks.join(), 'Cucumbera&amp;bcss$script');
-        expect(chunks, everyElement(hasLength(lessThan(script.length))));
-      }
-    });
-
-    test('a missing asset stops output even if errors are handled', () async {
-      await File('assets/index.mustache').copy(asset('index.mustache').path);
-      final errors = <Object>[];
-      final html = await messagesToHtml(
-        Stream.value(_started),
-        assetsPath: directory.path,
-      ).handleError(errors.add).join();
-      expect(errors, [isA<FileSystemException>()]);
-      expect(html, isNot(contains('window.CUCUMBER_MESSAGES')));
     });
   });
 }
