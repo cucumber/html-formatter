@@ -48,5 +48,5 @@ javascript/dist/main.js.LICENSE.txt: javascript/dist/main.js
 
 javascript/dist/main.css: javascript/dist/main.js
 
-javascript/dist/main.js: javascript/package.json javascript/package-lock.json $(javascript_source)
+javascript/dist/main.js: javascript/package.json $(javascript_source)
 	cd javascript && npm install-ci-test && npm run build
