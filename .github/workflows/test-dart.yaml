@@ -1,0 +1,70 @@
+name: test-dart
+
+permissions: {}
+
+on:
+  push:
+    branches:
+      - main
+      - renovate/**
+    paths:
+      - dart/**
+      - javascript/**
+      - Makefile
+      - .github/**
+  pull_request:
+    branches:
+      - main
+    paths:
+      - dart/**
+      - javascript/**
+      - Makefile
+      - .github/**
+
+jobs:
+  test-dart:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+        dart: ['3.8.0', '3.14.0']
+        include:
+          - os: windows-latest
+            dart: '3.14.0'
+          - os: macos-latest
+            dart: '3.14.0'
+
+    defaults:
+      run:
+        working-directory: dart
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/prepare
+
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+        with:
+          sdk: ${{ matrix.dart }}
+
+      - name: Install dependencies
+        run: dart pub get --enforce-lockfile
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Test & validate coverage
+        run: >-
+          dart run coverage:test_with_coverage --fail-under 100
+          -- --test-randomize-ordering-seed=random
+
+      - name: Verify publishable package
+        run: dart pub publish --dry-run

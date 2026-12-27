@@ -3,17 +3,27 @@ assets = main.css main.js main.js.LICENSE.txt index.mustache icon.url
 ruby_assets = $(addprefix ruby/assets/,$(assets))
 java_assets = $(addprefix java/src/main/resources/io/cucumber/htmlformatter/,$(assets))
 dotnet_assets = $(addprefix dotnet/Cucumber.HtmlFormatter/Resources/,$(assets))
+dart_assets = $(addprefix dart/assets/,$(assets))
 
 .DEFAULT_GOAL = help
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make <target>\n\nWhere <target> is one of:\n"} /^[$$()% a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
 
-prepare: $(ruby_assets) $(java_assets) $(dotnet_assets) ## Build javascript module and copy required artifacts to java and ruby projects
+prepare: $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) ## Build and copy shared JavaScript assets
 
-clean: ## Remove javascript built module and related artifacts from java and ruby projects
-	rm -rf $(ruby_assets) $(java_assets) $(dotnet_assets) javascript/dist
+clean: ## Remove generated assets
+	rm -rf $(ruby_assets) $(java_assets) $(dotnet_assets) $(dart_assets) javascript/dist
 .PHONY: .clean
+
+dart/assets:
+	mkdir -p $@
+
+dart/assets/%: javascript/dist/% | dart/assets
+	cp $< $@
+
+dart/assets/%: javascript/dist/src/% | dart/assets
+	cp $< $@
 
 ruby/assets/%: javascript/dist/%
 	cp $< $@

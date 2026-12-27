@@ -16,7 +16,7 @@ This formatter is built into the following Cucumber implementations:
 
 ## Customizations
 
-_Supported by: Java and .Net_
+_Supported by: Java, .NET, and Dart_
 
 The formatter can be configured with:
  * A custom page title and icon
@@ -26,15 +26,15 @@ The formatter can be configured with:
 
 ## Contributing
 
-The Java and Ruby packages are wrappers that bundle the build artefacts from the Javascript package.
+The Java, Ruby and Dart packages are wrappers that bundle the build artefacts from the Javascript package.
 
-Thus, to work on either the Java or Ruby packages, you will need to have installed Node.js first.
+Thus, to work on the Java, Ruby or Dart packages, you will need to have installed Node.js first.
 
 Once you have Node.js installed, you can use:
 
     make prepare
 
-This will build the Javascript package and copy the required artifacts to the Java and Ruby packages.
+This will build the Javascript package and copy the required artifacts to the Java, Ruby and Dart packages.
 
 ### Screenshots
 
