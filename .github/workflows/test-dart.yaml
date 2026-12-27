@@ -66,5 +66,27 @@ jobs:
           dart run coverage:test_with_coverage --fail-under 100
           -- --test-randomize-ordering-seed=random
 
+      - name: Verify standalone executable
+        shell: bash
+        run: |
+          mkdir -p build
+          dart compile exe example/main.dart -o build/formatter.exe
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp build/formatter.exe "$tmp/"
+          message='{"testRunStarted":{"timestamp":{"seconds":10,"nanos":0}}}'
+          printf '%s\n' "$message" | dart run example/main.dart > build/expected.html
+          (
+            cd "$tmp"
+            printf '%s\n' "$message" | ./formatter.exe
+          ) > build/standalone.html
+          grep -Fq "window.CUCUMBER_MESSAGES = [$message];" build/standalone.html
+          cmp build/expected.html build/standalone.html
+
       - name: Verify publishable package
-        run: dart pub publish --dry-run
+        shell: bash
+        run: |
+          contents="$(dart pub publish --dry-run)"
+          printf '%s\n' "$contents"
+          grep -Fq 'assets.g.dart' <<< "$contents"
+          grep -Fq 'THIRD_PARTY_NOTICES.txt' <<< "$contents"
