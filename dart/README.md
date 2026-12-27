@@ -6,7 +6,7 @@
 [Cucumber Messages](https://github.com/cucumber/messages) into customizable
 standalone HTML reports.
 
-This package provides a stream converter and an incremental writer for
+This package provides an incremental writer for
 [`cucumber_messages`](https://pub.dev/packages/cucumber_messages) envelopes.
 
 See the [example](https://github.com/cucumber/html-formatter/blob/main/dart/example/main.dart)

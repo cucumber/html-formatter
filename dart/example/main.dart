@@ -9,19 +9,12 @@ import 'package:cucumber_messages/cucumber_messages.dart';
 /// `dart run example/main.dart < messages.ndjson > report.html`
 Future<void> main() async {
   final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
-  final report = messagesToHtml(decodeNdjsonEnvelopes(lines));
-  await stdout.addStream(report.transform(utf8.encoder));
-  await stdout.flush();
-}
-
-/// Writes individual envelopes to a caller-owned sink with a custom title.
-void writeReport(Iterable<Envelope> messages, StringSink output) {
-  final writer = MessagesToHtmlWriter(
-    output,
-    options: const HtmlReportOptions(title: 'Acceptance tests'),
-  );
-  for (final message in messages) {
-    writer.write(message);
+  stdout.encoding = utf8;
+  final writer = MessagesToHtmlWriter(stdout);
+  await for (final envelope in decodeNdjsonEnvelopes(lines)) {
+    writer.write(envelope);
+    await stdout.flush();
   }
   writer.close();
+  await stdout.flush();
 }
