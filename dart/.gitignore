@@ -1,0 +1,8 @@
+.dart_tool/
+.packages
+build/
+coverage/
+doc/api/
+assets/
+lib/src/assets.g.dart
+THIRD_PARTY_NOTICES.txt
