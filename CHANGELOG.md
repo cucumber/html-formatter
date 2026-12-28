@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Changed
 - [.NET] Test project and workflows now use .NET 10, as .NET 8 is out of support. ([#584](https://github.com/cucumber/html-formatter/pull/584))
+- [dart] require Dart 3.9 ([#594](https://github.com/cucumber/html-formatter/pull/594))
 
 ## [25.0.1] - 2026-12-14
 ### Fixed
