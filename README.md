@@ -26,9 +26,9 @@ The formatter can be configured with:
 
 ## Contributing
 
-The Java, Ruby and Dart packages are wrappers that bundle the build artefacts from the Javascript package.
+The Java, Ruby, .Net and Dart packages are wrappers that bundle the build artefacts from the Javascript package.
 
-Thus, to work on the Java, Ruby or Dart packages, you will need to have installed Node.js first.
+Thus, to work on the Java, Ruby, .Net or Dart packages, you will need to have installed Node.js first.
 
 Once you have Node.js installed, you can use:
 
