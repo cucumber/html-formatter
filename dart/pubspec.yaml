@@ -23,7 +23,7 @@ topics:
   - reporting
 
 dependencies:
-  cucumber_messages: ^35.0.0
+  cucumber_messages: '>=34.0.2 <36.0.0'
 
 dev_dependencies:
   coverage: 1.15.1
